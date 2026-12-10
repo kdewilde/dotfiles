@@ -1,15 +1,17 @@
-atom.symlink/.apm
-atom.symlink/.node-gyp
-atom.symlink/.storage
-atom.symlink/blob-store
-atom.symlink/compile-cache/
-atom.symlink/packages
-atom.symlink/storage
-atom.symlink/themes
-atom.symlink/blob-store
-atom.symlink/recovery
-
 git/gitconfig.local.symlink
 
 # Local-only env files (auto-loaded by zsh, never committed)
 **/*.secret.zsh
+
+BASF/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Backups
+*.bak*
+
+# Any *.secret.* file (local-only, never committed)
+**/*.secret.*
