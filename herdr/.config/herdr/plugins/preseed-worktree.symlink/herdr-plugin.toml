@@ -1,0 +1,10 @@
+id = "preseed-worktree"
+name = "preseed-worktree"
+version = "0.2.0"
+min_herdr_version = "0.9.3"
+description = "Pre-seed new worktrees with node_modules symlinks and personal git-ignored files (dekit.yaml, ...)"
+platforms = ["linux", "macos"]
+
+[[events]]
+on = "worktree.created"
+command = ["sh", "-c", "exec \"$HOME/.config/herdr/plugins/preseed-worktree/preseed.sh\" \"$@\"", "preseed"]

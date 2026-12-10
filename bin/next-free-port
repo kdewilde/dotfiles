@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Usage: next-free-port [start-port]   (default 4200)
+# Prints the first port >= start-port that nothing is listening on.
+set -euo pipefail
+
+port="${1:-4200}"
+[[ "$port" =~ ^[0-9]+$ ]] || { echo "next-free-port: invalid port '$port'" >&2; exit 1; }
+
+while (( port <= 65535 )); do
+  if ! (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
+    echo "$port"
+    exit 0
+  fi
+  port=$((port + 1))
+done
+
+echo "next-free-port: no free port found" >&2
+exit 1
