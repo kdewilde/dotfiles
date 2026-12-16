@@ -1,7 +1,4 @@
 {
-    // disable telemetry reporting
-    "telemetry.enableTelemetry": false,
-
     "workbench.colorTheme": "Solarized Dark",
     "materialTheme.fixIconsRunning": false,
     "workbench.iconTheme": "material-icon-theme",
@@ -38,12 +35,18 @@
         "statusBar.background": "#8FBCBB",
         "statusBar.noFolderBackground": "#8FBCBB",
         "statusBar.debuggingBackground": "#8FBCBB",
-        "statusBar.foreground": "#434C5E"
+        "statusBar.foreground": "#434C5E",
+        "statusBar.debuggingForeground": "#434C5E"
     },
     "window.zoomLevel": 0,
-    "editor.quickSuggestions": false,
+    "editor.quickSuggestions": {
+        "comments": "off",
+        "strings": "off",
+        "other": "off"
+    },
     "diffEditor.ignoreTrimWhitespace": false,
     "editor.fontLigatures": true,
     "editor.fontFamily": "'Fira Code'",
-    "material-icon-theme.folders.theme": "classic"
+    "material-icon-theme.folders.theme": "classic",
+    "editor.find.addExtraSpaceOnTop": false
 }

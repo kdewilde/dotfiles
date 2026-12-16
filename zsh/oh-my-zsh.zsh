@@ -52,6 +52,5 @@ ZSH_THEME="robbyrussell"
 # Custom plugins may be added to ~/.oh-my-zsh/custom/plugins/
 # Example format: plugins=(rails git textmate ruby lighthouse)
 # Add wisely, as too many plugins slow down shell startup.
-plugins=(nx-completion)
-# source ~/.oh-my-zsh/custom/plugins/nx-completion/nx-completion.plugin.zsh
+# plugins=(nx-completion)
 source $ZSH/oh-my-zsh.sh
