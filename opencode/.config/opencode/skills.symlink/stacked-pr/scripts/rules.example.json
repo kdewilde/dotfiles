@@ -1,0 +1,6 @@
+{
+  "tokens": [["toec", "ndro"]],
+  "packageScopes": ["@toec/", "@ndro/"],
+  "targetScope": "@ndro/",
+  "prettier": true
+}

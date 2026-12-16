@@ -1,0 +1,4 @@
+# Formatting Guidelines
+
+- **No LaTeX Math Syntax for Plain Symbols**: Do not use LaTeX math notation or delimiters (such as `$\rightarrow$`, `$\to$`, `$\leftarrow$`, `$\leftrightarrow$`, `$\Rightarrow$`) for arrows, mappings, or transitions. The terminal environment does not render LaTeX math syntax.
+- **Use Unicode or Plain Text**: Always use standard Unicode characters (`→`, `←`, `↔`, `⇒`) or ASCII text (`->`, `<-`, `<->`, `=>`).

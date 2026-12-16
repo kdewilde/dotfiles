@@ -1,0 +1,112 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "anthropic/claude-sonnet-4-5",
+  "autoupdate": true,
+  "instructions": [
+    "~/.config/opencode/instructions.md"
+  ],
+  "permission": {
+    "external_directory": {
+      "~/Projects/**": "allow",
+      "~/.config/opencode/**": "allow",
+      "~/Plans/**": "allow",
+      "~/.hunk/**": "allow",
+      "~/.herdr/**": "allow"
+    }
+  },
+  "mcp": {
+    "jira": {
+      "type": "local",
+      "command": [
+        "npx",
+        "@atlassian-dc-mcp/jira"
+      ],
+      "enabled": true,
+      "environment": {
+        "JIRA_HOST": "{env:JIRA_HOST}",
+        "JIRA_API_TOKEN": "{env:JIRA_API_TOKEN}"
+      }
+    },
+    "bitbucket": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@atlassian-dc-mcp/bitbucket"
+      ],
+      "enabled": true,
+      "environment": {
+        "BITBUCKET_HOST": "{env:BITBUCKET_HOST}",
+        "BITBUCKET_API_TOKEN": "{env:BITBUCKET_API_TOKEN}"
+      }
+    },
+    "angular": {
+      "type": "local",
+      "command": [
+        "ng",
+        "mcp"
+      ],
+      "enabled": true
+    },
+    "ag-mcp": {
+      "type": "local",
+      "command": [
+        "npx",
+        "ag-mcp"
+      ],
+      "enabled": true
+    },
+    "nx": {
+      "type": "local",
+      "command": [
+        "npx",
+        "nx-mcp"
+      ],
+      "enabled": true
+    },
+    "andromeda": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@ndro/mcp@latest"
+      ],
+      "enabled": true
+    },
+    "jetbrains": {
+      "type": "sse",
+      "url": "http://127.0.0.1:6365/mcp/sse",
+      "enabled": true
+    },
+    "playwright": {
+      "type": "local",
+      "command": [
+        "npx",
+        "-y",
+        "@playwright/mcp@latest",
+        "--browser",
+        "chromium"
+      ],
+      "enabled": false
+    }
+  },
+  "references": {
+    "plans": {
+      "path": "~/Plans",
+      "description": "Implementation plans and task descriptions"
+    },
+    "andromeda": {
+      "path": "~/Projects/andromeda",
+      "description": "Andromeda Angular component library monorepo"
+    },
+    "projects": {
+      "path": "~/Projects",
+      "description": "Projects folder"
+    },
+    "herdr-worktrees": {
+      "path": "~/.herdr/worktrees",
+      "description": "Herdr git worktrees directory"
+    }
+  },
+  "tools": {}
+}
