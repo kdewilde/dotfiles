@@ -26,7 +26,14 @@ Esc / Left / h close (Left/Right first move within a "buttons" row). Clicking ou
 """
 import json
 import sys
-import tkinter as tk
+
+try:
+    import tkinter as tk
+except ImportError as e:
+    # Exit 2 (not 1): callers treat 1 as "user dismissed", so a missing
+    # tkinter must be distinguishable — and logged — as a startup failure.
+    print(f"popup: tkinter unavailable ({e}); install python3-tk", file=sys.stderr)
+    sys.exit(2)
 import tkinter.font as tkfont
 
 BG, FG, SEL_BG, BORDER, DIM = "#222222", "#dddddd", "#285577", "#4c7899", "#888888"
@@ -42,7 +49,11 @@ def main():
     if not selectable:
         sys.exit(1)
 
-    root = tk.Tk()
+    try:
+        root = tk.Tk()
+    except tk.TclError as e:
+        print(f"popup: cannot open display ({e})", file=sys.stderr)
+        sys.exit(2)
     root.withdraw()
     root.overrideredirect(True)  # unmanaged by i3: no tiling, no decorations
     root.configure(bg=BORDER)

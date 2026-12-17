@@ -52,6 +52,7 @@ DASHBOARD_DIR = os.path.expanduser("~/Projects/playground/dashboard")
 
 TTL = 120  # seconds before triggering background refresh
 STALE_THRESHOLD = 600  # seconds before data is considered too old
+REFRESH_BACKOFF = 60  # seconds to wait before retrying after a failed refresh
 
 IGNORE_FILE = os.path.join(CACHE_DIR, "prs-ignored.json")
 
@@ -194,6 +195,7 @@ class PRs(Module):
         super().__init__()
         self._captured_env = None
         self._refreshing = False
+        self._next_refresh_at = 0.0  # backoff gate after a failed refresh
         self._refresh_lock = threading.Lock()
         self._menu_lock = threading.Lock()
         self._capture_env()
@@ -235,14 +237,17 @@ class PRs(Module):
         if not self._captured_env:
             self._captured_env = dict(os.environ)
 
-    def _trigger_background_refresh(self):
+    def _trigger_background_refresh(self, force=False):
         if self._refreshing:
             return
+        if not force and time.time() < self._next_refresh_at:
+            return  # backing off after a failure; don't retry-storm every poll
         if not self._refresh_lock.acquire(blocking=False):
             return
+        self._refreshing = True  # set before spawning, not inside the thread
 
         def run():
-            self._refreshing = True
+            ok = False
             try:
                 node = find_node()
                 if not node:
@@ -260,7 +265,7 @@ class PRs(Module):
                     log(f"prs: dashboard binary not found at {cli_bin}")
                     return
 
-                subprocess.run(
+                result = subprocess.run(
                     [node, cli_bin, "--statusbar", "--refresh"],
                     capture_output=True,
                     text=True,
@@ -269,12 +274,22 @@ class PRs(Module):
                     cwd=DASHBOARD_DIR,
                     env=env,
                 )
+                if result.returncode != 0:
+                    log(f"prs: background refresh failed (rc={result.returncode}): "
+                        f"{result.stderr.strip()[-300:]}")
+                    return
+                ok = True
             except Exception as e:
                 log(f"prs: background refresh error: {e!r}")
             finally:
                 self._refreshing = False
+                if ok:
+                    self._next_refresh_at = 0.0
+                else:
+                    self._next_refresh_at = time.time() + REFRESH_BACKOFF
                 self._refresh_lock.release()
-                self.refresh()
+                if ok:
+                    self.refresh()  # wake the loop once, with fresh data
 
         threading.Thread(target=run, daemon=True, name="prs-refresh").start()
 
@@ -372,7 +387,19 @@ class PRs(Module):
         elif button == 3:
             # Right click -> Re-capture env and force background refresh
             self._capture_env()
-            self._trigger_background_refresh()
+            self._trigger_background_refresh(force=True)
+
+    @staticmethod
+    def _popup_failed(out):
+        """True if the popup produced no usable result; logs startup failures.
+
+        rc=1 with empty stderr is a plain dismiss; the popup's rc=2 (e.g.
+        tkinter unavailable) or any stderr output is an error worth logging.
+        """
+        if out.returncode == 2 or out.stderr.strip():
+            log(f"prs: popup failed (rc={out.returncode}): {out.stderr.strip()[-300:]}")
+            return True
+        return out.returncode != 0 or not out.stdout.strip()
 
     def _spawn_menu(self, fn, *args):
         def run():
@@ -512,7 +539,7 @@ class PRs(Module):
                 text=True,
                 timeout=120,
             )
-            if out.returncode != 0 or not out.stdout.strip():
+            if self._popup_failed(out):
                 return
             try:
                 val = json.loads(out.stdout).get("value", "")
@@ -648,7 +675,7 @@ class PRs(Module):
             text=True,
             timeout=300,
         )
-        if out.returncode != 0 or not out.stdout.strip():
+        if self._popup_failed(out):
             return
         try:
             if json.loads(out.stdout).get("value") != "confirm":

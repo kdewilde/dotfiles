@@ -39,13 +39,16 @@ class Module:
 
     def _loop(self):
         while True:
+            # Clear before polling: a refresh() landing during poll() then
+            # makes the wait below return at once (one fresh repoll), while a
+            # stale wakeup can never spin the loop with no delay at all.
+            self._wake.clear()
             try:
                 self._blocks = self.poll() or []
             except Exception as e:
                 log(f"{self.name} poll error: {e!r}")
                 self._blocks = [{"name": self.name, "full_text": f"{self.name}: err", "color": "#ff5555"}]
             self._wake.wait(self.interval)
-            self._wake.clear()
 
     def refresh(self):
         self._wake.set()

@@ -583,8 +583,10 @@ class Dekit(Module):
         )
         if out.returncode == 0 and out.stdout.strip():
             return json.loads(out.stdout)
-        if out.returncode not in (0, 1):
-            log(f"popup failed: {out.stderr.strip()[-300:]}")
+        # rc=1 with no stderr is a plain dismiss; anything else (incl. the
+        # popup's rc=2 startup failures) is an error worth logging.
+        if out.returncode != 1 or out.stderr.strip():
+            log(f"popup failed (rc={out.returncode}): {out.stderr.strip()[-300:]}")
         return None
 
     def _confirm(self, question, yes, anchor):
