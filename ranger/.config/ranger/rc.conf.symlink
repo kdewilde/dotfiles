@@ -350,6 +350,7 @@ map gk eval fm.cd(os.getenv('QMK_HOME'))
 map gq eval fm.cd(os.getenv('QMK_HOME'))
 map go eval fm.cd(os.getenv('OPENCODE_HOME'))
 map gd cd ~/Downloads
+map gw worktrees
 
 map gh cd ~
 map ge cd /etc
