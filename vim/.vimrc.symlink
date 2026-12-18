@@ -342,3 +342,17 @@ nnoremap <silent> <leader>tf :call TestCurrentFile()<CR>
 
 " use with :e %% to expand the pad of the active buffer
 cnoremap <expr> %% getcmdtype() == ':' ? expand('%:h').'/' : '%%'
+
+" format jason with <leader>jq
+autocmd FileType json nnoremap <leader>jq :%!jq .<CR>
+
+" Format with <leader>f
+nnoremap <leader>f :call FormatFile()<CR>
+
+function! FormatFile()
+    if &filetype ==# 'json'
+        %!jq .
+    else
+        echo "No formatter configured for this filetype"
+    endif
+endfunction
