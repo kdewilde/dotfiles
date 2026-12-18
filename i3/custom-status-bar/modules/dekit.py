@@ -40,8 +40,9 @@ POPUP = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))
 # Where to look for projects (any dir containing dekit.yaml). Their git
 # worktrees (e.g. Herdr's ~/.herdr/worktrees/...) are found via git.
 PROJECT_GLOBS = ["~/Projects/*/dekit.yaml", "~/Projects/*/*/dekit.yaml"]
-# Command used to open a task's URL (the URL is appended).
-BROWSER = ["chromium"]  # new tab in the running instance, else a new window
+# Browsers tried in order to open a task's URL (the URL is appended);
+# the first one found in PATH wins (new tab in the running instance).
+BROWSER_CANDIDATES = ["chromium", "firefox"]
 # Local dev-server URL as printed by the task (Angular "Local: http://...",
 # "Serving on http://...", Vite, etc.); the last one on screen wins.
 URL_RE = re.compile(r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):\d{2,5}(?:/[^\s'\"<>)\]]*)?", re.I)
@@ -534,13 +535,19 @@ class Dekit(Module):
 
     @staticmethod
     def _open_url(url):
-        try:
-            subprocess.Popen(
-                [*BROWSER, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, start_new_session=True,
-            )
-        except Exception as e:
-            log(f"open {url} failed: {e!r}")
+        for browser in BROWSER_CANDIDATES:
+            exe = shutil.which(browser)
+            if not exe:
+                continue
+            try:
+                subprocess.Popen(
+                    [exe, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, start_new_session=True,
+                )
+                return
+            except Exception as e:
+                log(f"open {url} with {browser} failed: {e!r}")
+        log(f"open {url} failed: none of {', '.join(BROWSER_CANDIDATES)} found in PATH")
 
     @staticmethod
     def _copy(text):
