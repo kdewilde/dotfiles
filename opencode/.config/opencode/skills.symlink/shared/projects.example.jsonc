@@ -1,0 +1,17 @@
+// Project map template. Copy to $DOT_HOME/BASF/projects.secret.jsonc (git-ignored)
+// and point $PROJECTS_MAP at it. Fields: jiraKey, name, aliases?, bitbucketProject,
+// repoSlug, localDir? (if checkout dir != repoSlug), defaultBranch, frontendPath.
+{
+  "projects": [
+    {
+      "jiraKey": "PROJ",
+      "name": "Example Project",
+      "aliases": ["EXAMPLE"],
+      "bitbucketProject": "PRJKEY",
+      "repoSlug": "example-repo",
+      "localDir": "example-repo",
+      "defaultBranch": "main",
+      "frontendPath": "frontend"
+    }
+  ]
+}

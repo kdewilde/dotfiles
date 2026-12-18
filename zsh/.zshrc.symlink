@@ -1,9 +1,10 @@
-# Path to your dotfiles
-export DOT=$HOME/dotfiles
+# Load environment variables first (defines DOT_HOME, etc.)
+[ -f "$HOME/dotfiles/system/env.zsh" ] && source "$HOME/dotfiles/system/env.zsh"
+unset DOT
 
 # all of our zsh files
 typeset -U config_files
-export config_files=($DOT/**/*.zsh)
+export config_files=($DOT_HOME/**/*.zsh)
 
 # load the path files
 for file in ${(M)config_files:#*/path.zsh}

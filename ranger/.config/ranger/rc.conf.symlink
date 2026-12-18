@@ -348,7 +348,9 @@ map gm eval fm.cd(os.getenv('MEMO_HOME'))
 map gs eval fm.cd(os.getenv('SHARE_HOME'))
 map gk eval fm.cd(os.getenv('QMK_HOME'))
 map gq eval fm.cd(os.getenv('QMK_HOME'))
+map go eval fm.cd(os.getenv('OPENCODE_HOME'))
 map gd cd ~/Downloads
+map gw worktrees
 
 map gh cd ~
 map ge cd /etc
@@ -356,7 +358,7 @@ map gu cd /usr
 # map gd cd /dev
 map gl cd -r .
 map gL cd -r %f
-map go cd /opt
+# map go cd /opt
 map gv cd /var
 map gi eval fm.cd('/run/media/' + os.getenv('USER'))
 # map gm cd /media
