@@ -1,4 +1,6 @@
-et -Eeuo pipefail
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
 
 APP_DIR="/opt/opengym"
 BACKUP_DIR="/opt/backups/opengym"

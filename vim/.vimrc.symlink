@@ -47,7 +47,8 @@ endif
 " Options must be set before loading the colorscheme
 let g:palenight_terminal_italics=1
 set background=dark
-colorscheme palenight
+" silent! so a machine where plugins are not installed yet (before :PlugInstall) doesn't E185
+silent! colorscheme palenight
 
 
 """""""""""""""""""""""""""""""
