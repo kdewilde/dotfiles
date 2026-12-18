@@ -2,8 +2,8 @@
 
 set -Eeuo pipefail
 
-APP_DIR="$HOME/opengym"
-BACKUP_DIR="$HOME/opengym-backups"
+APP_DIR="/opt/opengym"
+BACKUP_DIR="/opt/backups/opengym"
 REF="${1:-main}"
 
 log() {
