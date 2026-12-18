@@ -338,6 +338,15 @@ def fit_branch(branch, limit=24):
     return branch[: limit - 1] + "…"
 
 
+def created_at(path):
+    """Worktree creation time: git writes <worktree>/.git once on `worktree add`."""
+    try:
+        st = os.stat(os.path.join(path, ".git"))
+        return getattr(st, "st_birthtime", None) or st.st_mtime
+    except OSError:
+        return float("inf")
+
+
 class Place:
     """A launchable dekit root: a project's main checkout or one of its worktrees."""
 
@@ -390,12 +399,16 @@ class Dekit(Module):
                 main_branch = next((b for p, b in trees if os.path.realpath(p) == main), None)
                 places.append(Place(main, project, main_branch, False))
                 seen.add(main)
+                wts = []
                 for path, branch in trees:
                     rp = os.path.realpath(path)
                     if rp in seen or not os.path.exists(os.path.join(rp, "dekit.yaml")):
                         continue
-                    places.append(Place(rp, project, branch, True))
+                    wts.append(Place(rp, project, branch, True))
                     seen.add(rp)
+                # Oldest first, so a freshly created worktree lands at the bottom.
+                wts.sort(key=lambda p: created_at(p.root))
+                places.extend(wts)
         self._places, self._index_at = places, time.time()
         self._extra = {}  # re-resolve unknown roots with the index
         return places
@@ -519,6 +532,26 @@ class Dekit(Module):
         except Exception as e:
             log(f"dekit {' '.join(args)} in {root} error: {e!r}")
         self.refresh()
+
+    def _stop(self, root, target):
+        """Stop tasks; once nothing is active any more, shut the runner down too."""
+        self._run(root, "stop", target)
+        dekit = self._dekit or find_dekit()
+        if not dekit:
+            return
+        deadline = time.time() + 3
+        while True:
+            try:
+                tasks = run_json(dekit, ["-C", root, "ls"]).get("tasks", [])
+            except Exception as e:
+                log(f"dekit ls after stop in {root} failed: {e!r}")
+                return
+            if all(task_color(t) == GREY for t in tasks):
+                self._run(root, "down")
+                return
+            if time.time() > deadline:
+                return  # something still running (dependency/restart): keep runner
+            time.sleep(0.3)
 
     def _task_url(self, root, t):
         """URL printed by the task, else (only task running) a port it listens on."""
@@ -677,8 +710,13 @@ class Dekit(Module):
         place = self._place(root)
         tasks = self._tasks.get(root)
         entries = [{"header": True, "parts": [[place.bar_name, None]]}]
-        entries.append({"value": "attach", "parts": [["Open console", None]]})
+        console = {"value": "attach", "parts": [["Open console", None]]}
+        # Same order as the task menu: URLs, actions, console, (shut down).
         if tasks is not None:  # runner is up
+            for t in tasks:
+                url = self._task_url(root, t)
+                if url:
+                    entries.extend(self._url_entries(url, task_label(t) + " "))
             # One row per task with the actions that fit its state.
             width = max((len(task_label(t)) for t in tasks), default=0)
             for t in tasks:
@@ -693,10 +731,8 @@ class Dekit(Module):
                 alls.append(("Stop all", RED, "stopall"))
             if alls:
                 entries.append(self._buttons(alls))
-            for t in tasks:
-                url = self._task_url(root, t)
-                if url:
-                    entries.extend(self._url_entries(url, task_label(t) + " "))
+            entries.append(console)
+            entries.append({"value": "down", "parts": [["Shut down runner", RED]]})
         else:  # runner down: offer tasks from dekit.yaml without starting it
             names = yaml_task_names(root)
             width = max((len(ALIASES.get(n, n)) for n in names), default=0)
@@ -705,6 +741,7 @@ class Dekit(Module):
                 entries.append(self._buttons([("Start", GREEN, f"start\t{n}")], label))
             if len(names) > 1:
                 entries.append(self._buttons([("Start all", GREEN, "startall")]))
+            entries.append(console)
         r = self._popup(entries, anchor)
         if not r:
             return
@@ -716,8 +753,12 @@ class Dekit(Module):
         elif v == "startall":
             self._run(root, "start", "**")
         elif v == "stopall":
-            self._run(root, "stop", "**")
-        elif v.split("\t", 1)[0] in ("start", "stop", "restart"):
+            self._stop(root, "**")
+        elif v == "down":
+            self._run(root, "down")
+        elif v.startswith("stop\t"):
+            self._stop(root, v.split("\t", 1)[1])
+        elif v.split("\t", 1)[0] in ("start", "restart"):
             self._run(root, *v.split("\t", 1))
         elif v.startswith("task\t"):
             self._task_menu(root, v.split("\t", 1)[1], self._sub_anchor(r))
@@ -747,6 +788,6 @@ class Dekit(Module):
         elif v == "attach":
             self._attach(root)
         elif v == "stop":
-            self._run(root, "stop", path)
+            self._stop(root, path)
         elif v in ("start", "restart"):
             self._run(root, v, path)

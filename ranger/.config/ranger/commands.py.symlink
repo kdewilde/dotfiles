@@ -1,0 +1,35 @@
+import os
+import subprocess
+from ranger.api.commands import Command
+
+WORKTREES_HOME = os.path.expanduser('~/.herdr/worktrees')
+
+
+class worktrees(Command):
+    """:worktrees - cd to ~/.herdr/worktrees/<project> for the current project."""
+
+    def execute(self):
+        cwd = self.fm.thisdir.path
+        project = None
+
+        # Already inside a worktree -> ~/.herdr/worktrees/<project>/...
+        if cwd.startswith(WORKTREES_HOME + os.sep):
+            project = os.path.relpath(cwd, WORKTREES_HOME).split(os.sep)[0]
+        else:
+            try:
+                top = subprocess.check_output(
+                    ['git', 'rev-parse', '--show-toplevel'],
+                    cwd=cwd, stderr=subprocess.DEVNULL, text=True).strip()
+                project = os.path.basename(top)
+            except (subprocess.CalledProcessError, OSError):
+                projects = os.getenv('PROJECTS_HOME', os.path.expanduser('~/Projects'))
+                if cwd.startswith(projects + os.sep):
+                    project = os.path.relpath(cwd, projects).split(os.sep)[0]
+
+        if not project:
+            return self.fm.notify('worktrees: not in a project', bad=True)
+
+        target = os.path.join(WORKTREES_HOME, project)
+        if not os.path.isdir(target):
+            return self.fm.notify('worktrees: no worktrees for ' + project, bad=True)
+        self.fm.cd(target)
