@@ -4,6 +4,6 @@ Vim requires the +clipboard feature flag for any of this to work; you can check 
 
 Most Linux distributions ship with a "minimal" Vim build by default, which doesn't have +clipboard, but you can usually install it:
 
-Debian & Ubuntu: Install vim-gtk or vim-gnome.
+Debian & Ubuntu: run `vim/install.sh` (via `script/install`, which `script/symlink` runs automatically), or install `vim-gtk3` (older guides say `vim-gtk`/`vim-gnome`).
 Fedora: install vim-X11, and run vimx instead of vim (more info).
 Arch Linux: install gvim (this will enable +clipboard for normal vim as well).k

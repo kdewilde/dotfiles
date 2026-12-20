@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 #
 # bootstrap installs things.
+#
+# Environment variants: a *.symlink file or directory named
+# <stem>.<env>.symlink (env: home|work) is only linked on that
+# environment; unsuffixed *.symlink files are shared, and an
+# env-specific variant wins over the shared one for the same target.
+# The environment is chosen per device: --env <env> or $DOTFILES_ENV
+# first, then the gitignored .environment state file, then a prompt
+# (interactive only). Delete .environment to be asked again.
+# *.symlink directories are linked as a whole (no per-file merging).
 
 cd "$(dirname "$0")/.."
 DOTFILES_ROOT=$(pwd -P)
+
+ENVS="home work"
+ENV_STATE_FILE="$DOTFILES_ROOT/.environment"
 
 set -e
 
@@ -47,6 +59,83 @@ setup_gitconfig () {
 
     success 'gitconfig'
   fi
+}
+
+valid_env () {
+  local e
+  for e in $ENVS
+  do
+    if [ "$1" = "$e" ]; then return 0; fi
+  done
+  return 1
+}
+
+save_env_state () {
+  local tmp="$ENV_STATE_FILE.tmp.$$"
+  printf '%s\n' "$1" > "$tmp" && mv "$tmp" "$ENV_STATE_FILE"
+}
+
+resolve_environment () {
+  local arg_env='' state_env='' choice=''
+
+  while [ $# -gt 0 ]
+  do
+    case "$1" in
+      --env)
+        shift
+        if [ $# -eq 0 ]; then echo "  --env needs a value (one of: $ENVS)" >&2; exit 1; fi
+        arg_env=$1 ;;
+      --env=*) arg_env="${1#--env=}" ;;
+      -h|--help) echo "usage: $0 [--env home|work]"; exit 0 ;;
+      *) echo "  unknown argument: $1 (usage: $0 [--env home|work])" >&2; exit 1 ;;
+    esac
+    shift
+  done
+
+  # Explicit --env: use it and remember it on this device.
+  if [ -n "$arg_env" ]
+  then
+    if ! valid_env "$arg_env"; then echo "  invalid --env '$arg_env' (one of: $ENVS)" >&2; exit 1; fi
+    DOTFILES_ENV=$arg_env
+    save_env_state "$DOTFILES_ENV"
+    return
+  fi
+
+  # $DOTFILES_ENV: per-run override, not persisted.
+  if [ -n "${DOTFILES_ENV:-}" ]
+  then
+    if ! valid_env "$DOTFILES_ENV"; then echo "  invalid DOTFILES_ENV '$DOTFILES_ENV' (one of: $ENVS)" >&2; exit 1; fi
+    return
+  fi
+
+  # Remembered per-device choice.
+  if [ -f "$ENV_STATE_FILE" ]
+  then
+    state_env="$(head -n 1 "$ENV_STATE_FILE" | tr -d '[:space:]')"
+    if valid_env "$state_env"; then DOTFILES_ENV=$state_env; return; fi
+    user "ignoring invalid .environment entry '$state_env' (expected one of: $ENVS)"
+  fi
+
+  if [ ! -t 0 ]
+  then
+    echo "  no environment selected: pass --env <home|work>, set DOTFILES_ENV, create .environment, or run interactively" >&2
+    exit 1
+  fi
+
+  while true
+  do
+    user "Which environment is this machine? [home|work]"
+    choice=''
+    if ! read -r choice && [ -z "$choice" ]; then echo '' >&2; exit 1; fi
+    choice="$(printf '%s' "$choice" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+    if valid_env "$choice"
+    then
+      DOTFILES_ENV=$choice
+      save_env_state "$DOTFILES_ENV"
+      break
+    fi
+    user "Please answer one of: $ENVS"
+  done
 }
 
 link_file () {
@@ -128,18 +217,79 @@ link_file () {
 install_dotfiles () {
   info 'installing dotfiles'
 
-  local overwrite_all=false backup_all=false skip_all=false
+  # Globals (not local): link_file reads/sets these across the whole pass,
+  # so an "[O]verwrite all" answer sticks for every remaining file.
+  overwrite_all=false backup_all=false skip_all=false
 
-  for src in $(find -H "$DOTFILES_ROOT" -name '*.symlink' -not -path '*.git/*')
+  # Resolve dst -> winning src first (env-specific beats shared), then link
+  # each destination exactly once. Linking shared-then-env in two passes
+  # would re-prompt on every re-run (shared sees the env link as a conflict).
+  local -a dsts=() srcs=() prios=()
+  local src base stem file_env file dir dst i found prio e
+
+  # *.symlink directories are leaf link units: print them, don't descend
+  # (otherwise a nested *.symlink inside a skipped env dir would leak in).
+  while IFS= read -r src
   do
+    base="$(basename "$src")"
+    stem="${base%.symlink}"
+    file_env=shared
+    file="$stem"
+    for e in $ENVS
+    do
+      case "$stem" in
+        *.$e) file_env=$e; file="${stem%.$e}"; break ;;
+      esac
+    done
+
+    if [ "$file_env" != shared ] && [ "$file_env" != "$DOTFILES_ENV" ]
+    then
+      continue
+    fi
+
+    prio=0
+    if [ "$file_env" != shared ]; then prio=1; fi
+
     dir="$(dirname "${src#$DOTFILES_ROOT/*/*}")"
-    file="$(basename "${src%.*}")"
     dst="$HOME/$dir/$file"
-    link_file "$src" "$dst"
+
+    found=-1
+    for ((i = 0; i < ${#dsts[@]}; i++))
+    do
+      if [ "${dsts[i]}" = "$dst" ]; then found=$i; break; fi
+    done
+
+    if [ "$found" -ge 0 ]
+    then
+      if [ "$prio" -gt "${prios[found]}" ]
+      then
+        srcs[found]=$src
+        prios[found]=$prio
+      fi
+    else
+      dsts+=("$dst")
+      srcs+=("$src")
+      prios+=("$prio")
+    fi
+  done < <(find -H "$DOTFILES_ROOT" \
+      -path "$DOTFILES_ROOT/.git" -prune -o \
+      -type d -name '*.symlink' -print -prune -o \
+      -name '*.symlink' -print | sort)
+
+  for ((i = 0; i < ${#dsts[@]}; i++))
+  do
+    link_file "${srcs[i]}" "${dsts[i]}"
   done
 }
 
+resolve_environment "$@"
+export DOTFILES_ENV
+info "environment: $DOTFILES_ENV"
+
 install_dotfiles
+
+info 'running topic installers (script/install)'
+"$DOTFILES_ROOT/script/install" || user 'some topic installers failed (see above); continuing'
 
 echo ''
 echo '  All installed!'

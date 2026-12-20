@@ -1,5 +1,12 @@
 git/gitconfig.local.symlink
 
+# Per-device script/install menu selections (never committed; delete to reset)
+.install-state
+
+# Per-device environment choice for script/symlink + zsh *.home.zsh/*.work.zsh
+# variants (never committed; delete to be asked again)
+.environment
+
 # Local-only env files (auto-loaded by zsh, never committed)
 **/*.secret.zsh
 

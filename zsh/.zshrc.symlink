@@ -6,6 +6,23 @@ unset DOT
 typeset -U config_files
 export config_files=($DOT_HOME/**/*.zsh)
 
+# Environment-suffixed files (e.g. source.work.zsh, env: home|work) load
+# only on the matching environment. $DOTFILES_ENV wins, else the
+# gitignored .environment state file (written by script/symlink);
+# when neither is set, no suffixed files load (fail-closed).
+if [ -z "${DOTFILES_ENV:-}" ] && [ -f "$DOT_HOME/.environment" ]; then
+  DOTFILES_ENV="$(head -n 1 "$DOT_HOME/.environment" | tr -d '[:space:]')"
+  [ -n "$DOTFILES_ENV" ] && export DOTFILES_ENV
+fi
+if [ "${DOTFILES_ENV:-}" = "home" ]; then
+  config_files=(${config_files:#*.work.zsh})
+elif [ "${DOTFILES_ENV:-}" = "work" ]; then
+  config_files=(${config_files:#*.home.zsh})
+else
+  config_files=(${config_files:#*.home.zsh})
+  config_files=(${config_files:#*.work.zsh})
+fi
+
 # load the path files
 for file in ${(M)config_files:#*/path.zsh}
 do
