@@ -32,6 +32,12 @@ font pango:monospace 8
 # https://wiki.archlinux.org/index.php/XDG_Autostart
 exec --no-startup-id dex --autostart --environment i3
 
+# Stop the VirtualBox shared-clipboard service (started by
+# /etc/X11/Xsession.d/98vboxadd-xclient). It rewrites guest CLIPBOARD/PRIMARY
+# ownership on host sync events, racing Alacritty's clipboard owner check:
+# "Failed to set new owner of XCB selection". Bracket avoids self-match.
+exec --no-startup-id pkill -f 'VBoxClient --clipboar[d]'
+
 # The combination of xss-lock, nm-applet and pactl is a popular choice, so
 # they are included here as an example. Modify as you see fit.
 
