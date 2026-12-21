@@ -23,6 +23,7 @@ import subprocess
 import sys
 import threading
 import time
+from urllib.parse import urlparse
 
 from .base import Module, log
 
@@ -44,7 +45,7 @@ PROJECT_GLOBS = ["~/Projects/*/dekit.yaml", "~/Projects/*/*/dekit.yaml"]
 # the first one found in PATH wins (new tab in the running instance).
 BROWSER_CANDIDATES = ["chromium", "firefox"]
 # Local dev-server URL as printed by the task (Angular "Local: http://...",
-# "Serving on http://...", Vite, etc.); the last one on screen wins.
+# "Serving on http://...", Vite, etc.); see find_url() for the selection rules.
 URL_RE = re.compile(r"https?://(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):\d{2,5}(?:/[^\s'\"<>)\]]*)?", re.I)
 TIMEOUT = 3
 ACTION_TIMEOUT = 60
@@ -140,13 +141,31 @@ def build_state(screen):
     return None
 
 
+def _normalise_url(url):
+    """Localhost-ify a dev-server URL (127.0.0.1/[::1]/0.0.0.0 -> localhost).
+
+    Passkeys (WebAuthn) do not work on 127.0.0.1, and the bar's copy/open
+    links are how the owner reaches local apps — so always present the
+    `localhost` form, never the IP literal the server happened to print.
+    """
+    url = url.rstrip(".,;:")
+    return re.sub(r"//(?:127\.0\.0\.1|0\.0\.0\.0|\[::1?\])", "//localhost", url, count=1)
+
+
 def find_url(screen):
-    """Last local http(s) URL printed on a task's screen, normalised; or None."""
-    found = URL_RE.findall(ANSI_RE.sub("", screen))
+    """The local app URL printed on a task's screen, normalised; or None.
+
+    The last printed URL normally wins, but `/api/...` URLs are skipped
+    when a non-API URL exists: several servers (wish, pellets) print their
+    API/health endpoint after the app root (".../api/health",
+    ".../api/pellets"), and the bar must offer the app root
+    (`http://localhost:<port>`), never a link into the API.
+    """
+    found = [_normalise_url(u) for u in URL_RE.findall(ANSI_RE.sub("", screen))]
     if not found:
         return None
-    url = found[-1].rstrip(".,;:")
-    return re.sub(r"//(?:0\.0\.0\.0|\[::1?\])", "//localhost", url, count=1)
+    non_api = [u for u in found if not urlparse(u).path.startswith("/api/")]
+    return (non_api or found)[-1]
 
 
 def descendants(pid):
